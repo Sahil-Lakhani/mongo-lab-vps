@@ -24,11 +24,11 @@ The game is a **separate stack** from the experiments lab (`~/mongo-lab`) and do
 
 | Item | Value |
 |------|-------|
-| Host (IP) | `13.140.191.88` |
+| Host (IP) | `<your-server-ip>` |
 | User | `sahil` (has sudo; project leader manages the server as root) |
 | OS | Debian 13, Contabo VPS, hostname `vmd213883` |
 | Private key (on this Windows PC) | `C:\Users\Sahil\.ssh\id_ed25519` (passphrase-protected) |
-| Key fingerprint | `SHA256:2egXrvYEktp4TbUXaGJruk7B5zRdo6PijgxOpoypHdc` (ed25519, comment `security-lab-vps`) |
+| Key fingerprint | `<your-key-fingerprint>` (ed25519, comment `security-lab-vps`) |
 | SSH host alias | `lab-vps` (defined in `C:\Users\Sahil\.ssh\config`) |
 
 ### SSH host config
@@ -39,7 +39,7 @@ A `Host lab-vps` block is set up in `C:\Users\Sahil\.ssh\config`, so you can con
 ssh lab-vps
 ```
 
-instead of `ssh sahil@13.140.191.88`. The `-L` tunnel works the same way: `ssh -L 5001:127.0.0.1:5001 lab-vps -N`.
+instead of `ssh sahil@<your-server-ip>`. The `-L` tunnel works the same way: `ssh -L 5001:127.0.0.1:5001 lab-vps -N`.
 
 ### Loading the key (once per Windows login)
 

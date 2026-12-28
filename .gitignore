@@ -7,3 +7,12 @@ logs/
 **/logs/
 __pycache__/
 *.pyc
+
+# Snapshots and lab recordings (not needed to run)
+*.zip
+*.tgz
+*.tar.gz
+sessions/
+**/sessions/
+share/
+**/share/

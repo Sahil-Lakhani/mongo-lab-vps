@@ -201,7 +201,7 @@ Then add the nickname `lab-vps` to the file `C:\Users\<you>\.ssh\config`:
 
 ```
 Host lab-vps
-    HostName 13.140.191.88
+    HostName <your-server-ip>
     User sahil
     IdentityFile ~/.ssh/id_ed25519
     IdentitiesOnly yes
@@ -218,7 +218,7 @@ ssh -N -L 5000:127.0.0.1:5000 -L 5001:127.0.0.1:5001 lab-vps
 | `-N` | Only open the tunnel, don't start a shell |
 | `-L 5000:127.0.0.1:5000` | Port 5000 on your PC → port 5000 on the VPS (the lab) |
 | `-L 5001:127.0.0.1:5001` | Port 5001 on your PC → port 5001 on the VPS (the game) |
-| `lab-vps` | The nickname from the config file. Without it: `sahil@13.140.191.88` |
+| `lab-vps` | The nickname from the config file. Without it: `sahil@<your-server-ip>` |
 
 After the passphrase it prints nothing and seems to hang. That means it works. **Leave the window
 open**, and open http://127.0.0.1:5000/ and http://127.0.0.1:5001/. Ctrl+C closes the tunnel.
