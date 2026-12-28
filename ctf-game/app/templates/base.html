@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}MongoDB Security CTF{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="brand" href="/">MongoDB Security CTF</a>
+  <nav aria-label="Challenges">
+    {% for n in range(1, 6) %}
+    <a href="/c{{ n }}" data-solved-id="c{{ n }}"{% if request.path == '/c' ~ n %} aria-current="page"{% endif %}>C{{ n }}</a>
+    {% endfor %}
+  </nav>
+</header>
+<main id="main">
+{% block content %}{% endblock %}
+</main>
+<footer class="foot">
+  <p>Practice lab with fictional data. Progress is saved only in this browser.
+  <button type="button" class="link" data-reset>Reset my progress</button></p>
+</footer>
+<script src="{{ url_for('static', filename='ctf.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

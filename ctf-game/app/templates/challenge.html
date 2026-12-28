@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{# Shared layout for the five challenge pages. Each cN.html fills in "scenario", "tool" and "page_js". #}
+{% block title %}{{ c.order }}. {{ c.title }} - MongoDB Security CTF{% endblock %}
+{% block content %}
+<p class="crumb"><a href="/">All challenges</a></p>
+<h1>{{ c.order }}. {{ c.title }} <span class="badge" data-solved-id="{{ c._id }}" data-badge hidden>Solved</span></h1>
+
+<section aria-labelledby="scen-h">
+  <h2 id="scen-h" class="sr-only">Scenario</h2>
+  {% block scenario %}{% endblock %}
+  <p>Endpoint: <code>{{ c.endpoint }}</code></p>
+  <details>
+    <summary>Show hint</summary>
+    <p>{{ c.hint }}</p>
+  </details>
+</section>
+
+<section class="panel" aria-labelledby="tool-h">
+  <h2 id="tool-h">Try it</h2>
+  {% block tool %}{% endblock %}
+</section>
+
+<section class="panel" aria-labelledby="resp-h">
+  <h2 id="resp-h">Response</h2>
+  <p class="status"><span id="resp-status" aria-live="polite">No request sent yet.</span></p>
+  <h3 class="label">Request sent</h3>
+  <pre id="resp-request">-</pre>
+  <h3 class="label">Response body</h3>
+  <pre id="resp-body" tabindex="0" aria-label="Response body">-</pre>
+</section>
+
+<section class="panel" aria-labelledby="flag-h">
+  <h2 id="flag-h">Check this challenge's flag</h2>
+  <form id="flag-form" class="row" data-challenge="{{ c.order }}">
+    <label for="flag-input" class="sr-only">Flag</label>
+    <input id="flag-input" placeholder="CTF{...}" maxlength="100" required autocomplete="off" spellcheck="false">
+    <button>Check flag</button>
+  </form>
+  <div id="flag-result" class="msg" role="status" aria-live="polite" hidden></div>
+</section>
+{% endblock %}
+{% block scripts %}<script>
+{% block page_js %}{% endblock %}
+</script>{% endblock %}

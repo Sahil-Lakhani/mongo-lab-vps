@@ -1,0 +1,33 @@
+{% extends "challenge.html" %}
+{% block scenario %}<p>A shop with a customer directory and a login. One customer chose a very common password. Look at what each profile gives away, work out that customer's password, and log in as them.</p>{% endblock %}
+{% block tool %}
+<h3 class="label">Customer directory</h3>
+<ul id="users" class="list" aria-label="Customers"><li>Loading...</li></ul>
+<p class="help">Select a customer to view their profile. Working out the password happens outside this page, with any tool you like.</p>
+<form id="tool">
+  <div class="row">
+    <div class="field"><label for="user">Username</label><input id="user" autocomplete="off" spellcheck="false" required></div>
+    <div class="field"><label for="pass">Password</label><input id="pass" autocomplete="off" spellcheck="false" required></div>
+    <button>Log in</button>
+  </div>
+</form>
+{% endblock %}
+{% block page_js %}
+fetch("/c4/users").then((r) => r.json()).then(({ users }) => {
+  CTF.$("users").replaceChildren(...users.map((u) => {
+    const li = document.createElement("li"), b = document.createElement("button");
+    b.type = "button";
+    b.textContent = `${u.name} (${u.username})`;
+    b.addEventListener("click", () => {
+      CTF.$("user").value = u.username;
+      CTF.send("GET", CTF.url("/c4/profile", { username: u.username }));
+    });
+    li.append(b);
+    return li;
+  }));
+}).catch(() => { CTF.$("users").textContent = "Could not load the directory. Reload the page to try again."; });
+CTF.$("tool").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  CTF.send("POST", "/c4/login", JSON.stringify({ username: CTF.$("user").value, password: CTF.$("pass").value }));
+});
+{% endblock %}

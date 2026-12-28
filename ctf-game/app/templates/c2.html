@@ -1,0 +1,22 @@
+{% extends "challenge.html" %}
+{% block scenario %}<p>A customer login that accepts a JSON body. You have no account. You can edit the whole request body, not just the two values.</p>{% endblock %}
+{% block tool %}
+<form id="tool">
+  <label for="body">JSON request body</label>
+  <textarea id="body" spellcheck="false" aria-describedby="json-error">{
+  "username": "guest",
+  "password": "guest"
+}</textarea>
+  <div id="json-error" class="msg bad" role="alert" hidden></div>
+  <div class="actions"><button>Log in</button></div>
+</form>
+{% endblock %}
+{% block page_js %}
+CTF.$("tool").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const body = CTF.$("body").value, err = CTF.$("json-error");
+  try { JSON.parse(body); err.hidden = true; }
+  catch (e) { err.textContent = "Not sent - this is not valid JSON: " + e.message; err.hidden = false; return; }
+  CTF.send("POST", "/c2/login", body);
+});
+{% endblock %}

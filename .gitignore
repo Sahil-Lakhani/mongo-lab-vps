@@ -1,0 +1,9 @@
+# Runtime secrets and data (never commit)
+.env
+**/.env
+data/
+**/data/
+logs/
+**/logs/
+__pycache__/
+*.pyc

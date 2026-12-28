@@ -1,0 +1,39 @@
+{% extends "challenge.html" %}
+{% block scenario %}<p>A shop has a tool for exporting its product list. The tool logs in to the database with the shop's own account. Browse what that account can see, then export a collection.</p>{% endblock %}
+{% block tool %}
+<div class="actions"><button type="button" class="secondary" id="list-db">List databases</button>
+<button type="button" class="secondary" id="list-coll">List collections in this database</button></div>
+<ul id="names" class="list" aria-label="Names found"></ul>
+<form id="tool">
+  <div class="row">
+    <div class="field"><label for="db">Database</label><input id="db" value="ctf_c3" autocomplete="off" spellcheck="false"></div>
+    <div class="field"><label for="coll">Collection</label><input id="coll" value="products" autocomplete="off" spellcheck="false"></div>
+    <button>Export</button>
+  </div>
+</form>
+{% endblock %}
+{% block page_js %}
+// Show names as buttons; clicking one copies it into the matching input.
+function showNames(names, inputId) {
+  CTF.$("names").replaceChildren(...(names || []).map((name) => {
+    const li = document.createElement("li"), b = document.createElement("button");
+    b.type = "button";
+    b.textContent = name;
+    b.addEventListener("click", () => { CTF.$(inputId).value = name; });
+    li.append(b);
+    return li;
+  }));
+}
+CTF.$("list-db").addEventListener("click", async () => {
+  const { data } = await CTF.send("GET", "/c3/catalog");
+  showNames(data && data.databases, "db");
+});
+CTF.$("list-coll").addEventListener("click", async () => {
+  const { data } = await CTF.send("GET", CTF.url("/c3/catalog", { db: CTF.$("db").value }));
+  showNames(data && data.collections, "coll");
+});
+CTF.$("tool").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  CTF.send("GET", CTF.url("/c3/export", { db: CTF.$("db").value, collection: CTF.$("coll").value }));
+});
+{% endblock %}

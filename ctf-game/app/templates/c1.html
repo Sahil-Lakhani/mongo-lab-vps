@@ -1,0 +1,15 @@
+{% extends "challenge.html" %}
+{% block scenario %}<p>A shop lets visitors search its public products by name. Some products are not released yet, and the search should never show those.</p>{% endblock %}
+{% block tool %}
+<form id="tool">
+  <label for="q">Product name contains</label>
+  <input id="q" value="laptops" autocomplete="off" spellcheck="false">
+  <div class="actions"><button>Search</button></div>
+</form>
+{% endblock %}
+{% block page_js %}
+CTF.$("tool").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  CTF.send("GET", CTF.url("/c1/search", { q: CTF.$("q").value }));
+});
+{% endblock %}

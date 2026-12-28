@@ -1,0 +1,4 @@
+flask>=3.0,<4
+pymongo>=4.6,<5
+argon2-cffi>=23.1,<26   # Exp 4: password hashing
+cryptography>=42,<47     # Exp 4: field encryption

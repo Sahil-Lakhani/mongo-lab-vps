@@ -1,0 +1,135 @@
+Script started on 2026-12-08 22:37:00+01:00 [COMMAND="bash scripts/exp3-demo.sh" TERM="xterm-256color" TTY="/dev/pts/1" COLUMNS="135" LINES="64"]
+not 
+==================== 1. Rebuild the app with the Exp 3 routes ====================
+$ docker compose up -d --build app
+
+
+==================== 2. Create the second database: hr_payroll (fake) ====================
+$ docker cp scripts/seed-hr.js mongo-lab:/tmp/ && docker exec mongo-lab mongosh --quiet /tmp/seed-hr.js
+Successfully copied 1.06kB (transferred 3.07kB) to mongo-lab:/tmp/
+{
+  hr_payroll_employees: 15
+}
+
+
+==================== STAGE A - authentication OFF (baseline) ====================
+$ curl -s http://127.0.0.1:5000/dbuser | jq -c .
+[1;39m{[0m[1;34m"logged_in_as"[0m[1;39m:[0m[1;39m[][0m[1;39m,[0m[1;34m"roles"[0m[1;39m:[0m[1;39m[][0m[1;39m[1;39m}[0m
+
+$ curl -s 'http://127.0.0.1:5000/export/unsafe?collection=products' | jq -c '{source, count}'
+[1;39m{[0m[1;34m"source"[0m[1;39m:[0m[0;32m"security_lab.products"[0m[1;39m,[0m[1;34m"count"[0m[1;39m:[0m[0;39m20[0m[1;39m[1;39m}[0m
+
+$ curl -s 'http://127.0.0.1:5000/export/unsafe?db=hr_payroll&collection=employees' | jq '{source, count, first: .results[0]}'
+[1;39m{
+  [0m[1;34m"source"[0m[1;39m: [0m[0;32m"hr_payroll.employees"[0m[1;39m,
+  [0m[1;34m"count"[0m[1;39m: [0m[0;39m15[0m[1;39m,
+  [0m[1;34m"first"[0m[1;39m: [0m[1;39m{
+    [0m[1;34m"name"[0m[1;39m: [0m[0;32m"Mia Becker"[0m[1;39m,
+    [0m[1;34m"department"[0m[1;39m: [0m[0;32m"Engineering"[0m[1;39m,
+    [0m[1;34m"salary_eur"[0m[1;39m: [0m[0;39m42000[0m[1;39m,
+    [0m[1;34m"bank_account"[0m[1;39m: [0m[0;32m"TEST-ACCT-1000"[0m[1;39m,
+    [0m[1;34m"performance_note"[0m[1;39m: [0m[0;32m"Under review - confidential"[0m[1;39m
+  [1;39m}[0m[1;39m
+[1;39m}[0m
+
+$ curl -s 'http://127.0.0.1:5000/export/safe?db=hr_payroll&collection=employees' | jq -c .
+[1;39m{[0m[1;34m"error"[0m[1;39m:[0m[0;32m"Export not allowed"[0m[1;39m[1;39m}[0m
+
+
+==================== 3. Turn authentication ON and create the users ====================
+$ bash scripts/exp3-auth.sh
+Created .env with 3 random passwords
+Successfully copied 1.51kB (transferred 3.07kB) to mongo-lab:/tmp/create-users.js
+[
+  {
+    user: 'app_least',
+    roles: [
+      'shopApp'
+    ]
+  },
+  {
+    user: 'app_overpriv',
+    roles: [
+      'root'
+    ]
+  },
+  {
+    user: 'lab_admin',
+    roles: [
+      'root'
+    ]
+  }
+]
+Enabled authorization in config/mongod.conf
+Anonymous access now (should be refused):
+MongoServerError: Command aggregate requires authentication
+App now connects to MongoDB as: app_overpriv
+
+
+==================== STAGE B - authentication ON, app logs in as root ====================
+$ curl -s http://127.0.0.1:5000/dbuser | jq -c .
+[1;39m{[0m[1;34m"logged_in_as"[0m[1;39m:[0m[1;39m[[1;39m{[0m[1;34m"db"[0m[1;39m:[0m[0;32m"admin"[0m[1;39m,[0m[1;34m"user"[0m[1;39m:[0m[0;32m"app_overpriv"[0m[1;39m[1;39m}[0m[1;39m[1;39m][0m[1;39m,[0m[1;34m"roles"[0m[1;39m:[0m[1;39m[[1;39m{[0m[1;34m"db"[0m[1;39m:[0m[0;32m"admin"[0m[1;39m,[0m[1;34m"role"[0m[1;39m:[0m[0;32m"root"[0m[1;39m[1;39m}[0m[1;39m[1;39m][0m[1;39m[1;39m}[0m
+
+$ curl -s 'http://127.0.0.1:5000/export/unsafe?db=hr_payroll&collection=employees' | jq '{source, count, first: .results[0]}'
+[1;39m{
+  [0m[1;34m"source"[0m[1;39m: [0m[0;32m"hr_payroll.employees"[0m[1;39m,
+  [0m[1;34m"count"[0m[1;39m: [0m[0;39m15[0m[1;39m,
+  [0m[1;34m"first"[0m[1;39m: [0m[1;39m{
+    [0m[1;34m"name"[0m[1;39m: [0m[0;32m"Mia Becker"[0m[1;39m,
+    [0m[1;34m"department"[0m[1;39m: [0m[0;32m"Engineering"[0m[1;39m,
+    [0m[1;34m"salary_eur"[0m[1;39m: [0m[0;39m42000[0m[1;39m,
+    [0m[1;34m"bank_account"[0m[1;39m: [0m[0;32m"TEST-ACCT-1000"[0m[1;39m,
+    [0m[1;34m"performance_note"[0m[1;39m: [0m[0;32m"Under review - confidential"[0m[1;39m
+  [1;39m}[0m[1;39m
+[1;39m}[0m
+
+$ curl -s 'http://127.0.0.1:5000/export/unsafe?db=admin&collection=system.users' | jq -c '{source, count, users: [.results[].user]}'
+[1;39m{[0m[1;34m"source"[0m[1;39m:[0m[0;32m"admin.system.users"[0m[1;39m,[0m[1;34m"count"[0m[1;39m:[0m[0;39m3[0m[1;39m,[0m[1;34m"users"[0m[1;39m:[0m[1;39m[[0;32m"lab_admin"[0m[1;39m,[0;32m"app_overpriv"[0m[1;39m,[0;32m"app_least"[0m[1;39m[1;39m][0m[1;39m[1;39m}[0m
+
+
+==================== 4. Switch the app to the least-privilege user ====================
+$ bash scripts/use-app-user.sh least
+App now connects to MongoDB as: app_least
+
+
+==================== STAGE C - least privilege (the fix) ====================
+$ curl -s http://127.0.0.1:5000/dbuser | jq -c .
+[1;39m{[0m[1;34m"logged_in_as"[0m[1;39m:[0m[1;39m[[1;39m{[0m[1;34m"db"[0m[1;39m:[0m[0;32m"admin"[0m[1;39m,[0m[1;34m"user"[0m[1;39m:[0m[0;32m"app_least"[0m[1;39m[1;39m}[0m[1;39m[1;39m][0m[1;39m,[0m[1;34m"roles"[0m[1;39m:[0m[1;39m[[1;39m{[0m[1;34m"db"[0m[1;39m:[0m[0;32m"admin"[0m[1;39m,[0m[1;34m"role"[0m[1;39m:[0m[0;32m"shopApp"[0m[1;39m[1;39m}[0m[1;39m[1;39m][0m[1;39m[1;39m}[0m
+
+$ curl -s 'http://127.0.0.1:5000/export/unsafe?collection=products' | jq -c '{source, count}'
+[1;39m{[0m[1;34m"source"[0m[1;39m:[0m[0;32m"security_lab.products"[0m[1;39m,[0m[1;34m"count"[0m[1;39m:[0m[0;39m20[0m[1;39m[1;39m}[0m
+
+$ curl -s 'http://127.0.0.1:5000/export/unsafe?db=hr_payroll&collection=employees' | jq -c '{source, count, error}'
+[1;39m{[0m[1;34m"source"[0m[1;39m:[0m[0;90mnull[0m[1;39m,[0m[1;34m"count"[0m[1;39m:[0m[0;90mnull[0m[1;39m,[0m[1;34m"error"[0m[1;39m:[0m[0;32m"not authorized on hr_payroll to execute command { find: \"employees\", filter: {}, projection: { _id: 0 }, limit: 20, lsid: { id: UUID(\"8fd64676-c5ed-4e90-b83c-7a315baa3745\") }, $db: \"hr_payroll\" }"[0m[1;39m[1;39m}[0m
+
+$ curl -s 'http://127.0.0.1:5000/export/unsafe?db=admin&collection=system.users' | jq -c '{source, count, error}'
+[1;39m{[0m[1;34m"source"[0m[1;39m:[0m[0;90mnull[0m[1;39m,[0m[1;34m"count"[0m[1;39m:[0m[0;90mnull[0m[1;39m,[0m[1;34m"error"[0m[1;39m:[0m[0;32m"not authorized on admin to execute command { find: \"system.users\", filter: {}, projection: { _id: 0 }, limit: 20, lsid: { id: UUID(\"8fd64676-c5ed-4e90-b83c-7a315baa3745\") }, $db: \"admin\" }"[0m[1;39m[1;39m}[0m
+
+$ curl -s 'http://127.0.0.1:5000/export/safe?collection=products' | jq -c '{source, count}'
+[1;39m{[0m[1;34m"source"[0m[1;39m:[0m[0;32m"security_lab.products"[0m[1;39m,[0m[1;34m"count"[0m[1;39m:[0m[0;39m20[0m[1;39m[1;39m}[0m
+
+
+==================== 5. Experiments 1 and 2 still work with read-only access ====================
+$ curl -sG http://127.0.0.1:5000/search/safe --data-urlencode 'q=model 11' | jq -c '{count, error}'
+[1;39m{[0m[1;34m"count"[0m[1;39m:[0m[0;39m9[0m[1;39m,[0m[1;34m"error"[0m[1;39m:[0m[0;90mnull[0m[1;39m[1;39m}[0m
+
+$ curl -s -X POST http://127.0.0.1:5000/login/safe -H 'Content-Type: application/json' -d '{"username":"amelia3","password":"test-pass-3"}' | jq -c .
+[1;39m{[0m[1;34m"message"[0m[1;39m:[0m[0;32m"Login successful"[0m[1;39m,[0m[1;34m"role"[0m[1;39m:[0m[0;32m"customer"[0m[1;39m,[0m[1;34m"user"[0m[1;39m:[0m[0;32m"amelia3"[0m[1;39m[1;39m}[0m
+
+
+==================== 6. App log: export requests and MongoDB refusals ====================
+$ docker compose logs app --no-log-prefix | grep -E 'export|refused' | tail -12
+2026-12-08 21:37:49,467 WARNING UNSAFE export requested: security_lab.products
+2026-12-08 21:37:49,470 INFO 172.19.0.1 - - [08/Dec/2026 21:37:49] "GET /export/unsafe?collection=products HTTP/1.1" 200 -
+2026-12-08 21:37:49,501 WARNING UNSAFE export requested: hr_payroll.employees
+2026-12-08 21:37:49,503 ERROR MongoDB refused export: not authorized on hr_payroll to execute command { find: "employees", filter: {}, projection: { _id: 0 }, limit: 20, lsid: { id: UUID("8fd64676-c5ed-4e90-b83c-7a315baa3745") }, $db: "hr_payroll" }
+2026-12-08 21:37:49,503 INFO 172.19.0.1 - - [08/Dec/2026 21:37:49] "[31m[1mGET /export/unsafe?db=hr_payroll&collection=employees HTTP/1.1[0m" 403 -
+2026-12-08 21:37:49,532 WARNING UNSAFE export requested: admin.system.users
+2026-12-08 21:37:49,536 ERROR MongoDB refused export: not authorized on admin to execute command { find: "system.users", filter: {}, projection: { _id: 0 }, limit: 20, lsid: { id: UUID("8fd64676-c5ed-4e90-b83c-7a315baa3745") }, $db: "admin" }
+2026-12-08 21:37:49,537 INFO 172.19.0.1 - - [08/Dec/2026 21:37:49] "[31m[1mGET /export/unsafe?db=admin&collection=system.users HTTP/1.1[0m" 403 -
+2026-12-08 21:37:49,593 INFO 172.19.0.1 - - [08/Dec/2026 21:37:49] "GET /export/safe?collection=products HTTP/1.1" 200 -
+
+
+==================== Experiment 3 finished ====================
+
+Script done on 2026-12-08 22:37:50+01:00 [COMMAND_EXIT_CODE="0"]

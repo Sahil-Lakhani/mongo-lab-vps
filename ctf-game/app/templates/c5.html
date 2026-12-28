@@ -1,0 +1,17 @@
+{% extends "challenge.html" %}
+{% block scenario %}<p>A shop's order list, holding 50,000 orders. The response shows how many orders were read, how long that took, any archived note among them, and the first two orders.</p>{% endblock %}
+{% block tool %}
+<form id="tool">
+  <div class="row">
+    <div class="field"><label for="customer">Customer (optional)</label><input id="customer" placeholder="cust00002" autocomplete="off" spellcheck="false"></div>
+    <div class="field"><label for="limit">Limit</label><input id="limit" value="20" inputmode="numeric" autocomplete="off"></div>
+    <button>Get orders</button>
+  </div>
+</form>
+{% endblock %}
+{% block page_js %}
+CTF.$("tool").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  CTF.send("GET", CTF.url("/c5/orders", { customer: CTF.$("customer").value, limit: CTF.$("limit").value }));
+});
+{% endblock %}

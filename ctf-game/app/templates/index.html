@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>MongoDB Security CTF</h1>
+<p class="sub">Five challenges. Each hides a flag shaped like <code>CTF{...}</code>. Open a challenge,
+explore its data in the browser, exploit the endpoint to reveal its flag, then check it. No scores - just find all five.</p>
+
+<ol class="cards">
+{% for c in challenges %}
+  <li class="card">
+    <a href="/{{ c._id }}" class="card-link">
+      <span class="card-title">{{ c.order }}. {{ c.title }}</span>
+      <span class="badge" data-solved-id="{{ c._id }}" data-badge hidden>Solved</span>
+    </a>
+    <code class="endpoint">{{ c.endpoint }}</code>
+  </li>
+{% endfor %}
+</ol>
+
+<h2 id="check-h">Check a flag</h2>
+{% if msg %}<div class="msg {{ 'ok' if ok else 'bad' }}" role="status"{% if solved %} data-mark-solved="{{ solved }}"{% endif %}>{{ msg }}</div>{% endif %}
+<form method="post" action="/submit" class="row" aria-labelledby="check-h">
+  <label for="flag" class="sr-only">Flag</label>
+  <input id="flag" name="flag" placeholder="CTF{...}" maxlength="100" required autocomplete="off" spellcheck="false">
+  <button>Check</button>
+</form>
+{% endblock %}

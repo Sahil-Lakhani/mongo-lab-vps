@@ -1,0 +1,25 @@
+services:
+  mongo:
+    image: mongo:8.0
+    container_name: mongo-lab
+    restart: unless-stopped
+    command: ["mongod", "--config", "/etc/mongo/mongod.conf"]
+    ports:
+      - "127.0.0.1:27017:27017"     # ONLY reachable from the VPS itself
+    volumes:
+      - ./config/mongod.conf:/etc/mongo/mongod.conf:ro
+      - ./data:/data/db
+      - ./logs:/var/log/mongodb
+
+  app:
+    build: ./app
+    container_name: lab-app
+    restart: unless-stopped
+    environment:
+      # Exp 3: the login comes from .env (set by scripts/use-app-user.sh).
+      # Without .env it falls back to the old no-login URI (baseline, auth OFF).
+      MONGO_URI: "${MONGO_URI:-mongodb://mongo:27017/}"
+    ports:
+      - "127.0.0.1:5000:5000"
+    depends_on:
+      - mongo
