@@ -1,7 +1,3 @@
-# MongoDB security CTF - its own isolated stack, separate from ~/mongo-lab.
-# Passwords come from .env (created by setup.sh, never committed).
-# Resource caps are set because this runs on a SHARED VPS: challenge 5 (unbounded query) must not be
-# able to starve other people's containers of CPU or memory.
 services:
   mongo:
     image: mongo:8.0
@@ -11,8 +7,6 @@ services:
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASS}
-    # No "ports:" - the database is reachable only from the app container on the private Docker
-    # network, so players cannot bypass the challenges by connecting to MongoDB directly.
     volumes:
       - ./config/mongod.conf:/etc/mongo/mongod.conf:ro
       - ./scripts:/scripts:ro
@@ -26,7 +20,6 @@ services:
     container_name: ctf-app
     restart: unless-stopped
     environment:
-      # One connection string per challenge, each a login scoped to just that challenge's database.
       C1_URI:   "mongodb://ctf_c1_app:${C1_PASS}@mongo:27017/ctf_c1?authSource=ctf_c1"
       C2_URI:   "mongodb://ctf_c2_app:${C2_PASS}@mongo:27017/ctf_c2?authSource=ctf_c2"
       C3_URI:   "mongodb://ctf_c3_app:${C3_PASS}@mongo:27017/ctf_c3?authSource=ctf_c3"
@@ -34,7 +27,7 @@ services:
       C5_URI:   "mongodb://ctf_c5_app:${C5_PASS}@mongo:27017/ctf_c5?authSource=ctf_c5"
       META_URI: "mongodb://ctf_meta_app:${META_PASS}@mongo:27017/ctf_meta?authSource=ctf_meta"
     ports:
-      - "127.0.0.1:5001:5000"     # localhost only; players reach it through an SSH tunnel
+      - "127.0.0.1:5001:5000"
     depends_on:
       - mongo
     mem_limit: 512m

@@ -1,6 +1,3 @@
-// Shared browser code for the CTF pages: send a request and show the response, check a flag,
-// and remember solved challenges in this browser only (localStorage). Everything from the server
-// is shown with textContent, never as HTML.
 "use strict";
 const CTF = (() => {
   const KEY = "ctf-solved";
@@ -23,7 +20,6 @@ const CTF = (() => {
     });
   }
 
-  // Send a request, fill in the Response panel, and return {status, data} (data is null if not JSON).
   async function send(method, url, body) {
     const opts = { method, headers: {} };
     let shown = `${method} ${url}`;
@@ -44,13 +40,12 @@ const CTF = (() => {
     }
     const text = await res.text();
     let data = null;
-    try { data = JSON.parse(text); } catch { /* not JSON, show as text */ }
+    try { data = JSON.parse(text); } catch { }
     $("resp-status").textContent = `HTTP ${res.status} ${res.statusText}`.trim();
     $("resp-body").textContent = data === null ? text : JSON.stringify(data, null, 2);
     return { status: res.status, data };
   }
 
-  // Build "path?a=1&b=2" from an object, skipping empty values.
   function url(path, params) {
     const q = new URLSearchParams();
     for (const [k, v] of Object.entries(params)) if (v !== "" && v != null) q.set(k, v);
@@ -81,7 +76,6 @@ const CTF = (() => {
   }
 
   document.addEventListener("DOMContentLoaded", () => {
-    // The home page's server-rendered "Correct!" message names the solved challenge.
     const hit = document.querySelector("[data-mark-solved]");
     if (hit) markSolved(hit.dataset.markSolved);
     document.querySelectorAll("[data-reset]").forEach((b) => b.addEventListener("click", () => {

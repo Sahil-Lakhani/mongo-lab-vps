@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Experiment 5: unindexed, unbounded queries -> denial of service.
-#   bash scripts/exp5-demo.sh       whole experiment (stage A, fix, stage B)
-#   bash scripts/exp5-demo.sh a     only stage A (reset + show the vulnerability)
-#   bash scripts/exp5-demo.sh b     only the fix + stage B
-# Every command is printed before it runs, so the session log reads like a lab notebook.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 MODE=${1:-all}
@@ -11,15 +6,12 @@ export B=http://127.0.0.1:5000 COMPOSE_PROGRESS=quiet
 step() { echo; echo "==================== $* ===================="; }
 run()  { echo "\$ $*"; bash -c "$*"; echo; }
 
-# Needs Experiment 3 done: authentication on and lab_admin's password in .env.
 [ -f .env ] && grep -q '^LAB_ADMIN_PASS=' .env || { echo "Run Experiment 3 first (.env with LAB_ADMIN_PASS missing)."; exit 1; }
 set -a; . ./.env; set +a
 
-# q "<js>" : mongosh as lab_admin; the password goes in an environment variable, never on the command line.
 q() { docker exec -e LAB_ADMIN_PASS mongo-lab mongosh --quiet --eval \
         "db.getSiblingDB('admin').auth('lab_admin', process.env.LAB_ADMIN_PASS); $1"; }
 
-# explain_q : how MongoDB runs the app's query "orders of one customer, newest first, 20 rows".
 export EXPLAIN_JS=$(cat <<'JS'
 const e = db.getSiblingDB('security_lab').orders.find({customer: 'cust00042'})
             .sort({created_at: -1}).limit(20).explain('executionStats');
@@ -32,8 +24,6 @@ JS
 )
 explain_q() { q "$EXPLAIN_JS"; }
 
-# load <route> : 30 requests, 10 at the same time, each for a different customer.
-#                A normal page (/profile/safe) is timed before and during the load to show the effect on other users.
 load() {
   local f; f=$(mktemp)
   echo "normal page alone:       $(curl -s -o /dev/null -w '%{time_total}' "$B/profile/safe?username=amelia3")s"
@@ -46,7 +36,6 @@ load() {
   rm -f "$f"
 }
 
-# timeout_demo : the same heavy full-collection sort, but with a 50 ms time limit like the safe route uses.
 timeout_demo() { q "try { db.getSiblingDB('security_lab').orders.find({}).sort({ship_to: 1}).maxTimeMS(50).toArray(); print('finished'); }
                     catch (e) { print('MongoDB stopped the query: ' + e.codeName); }"; }
 export -f q explain_q load timeout_demo

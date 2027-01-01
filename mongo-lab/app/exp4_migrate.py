@@ -8,15 +8,13 @@ from argon2 import PasswordHasher
 from cryptography.fernet import Fernet
 from pymongo import MongoClient
 
-# Password comes from the environment, so it never appears on a command line.
 client = MongoClient(f"mongodb://lab_admin:{os.environ['LAB_ADMIN_PASS']}@mongo:27017/?authSource=admin")
 shop, hr = client["security_lab"], client["hr_payroll"]
 
-ph = PasswordHasher()                              # argon2id, random salt per hash, deliberately slow
-fernet = Fernet(os.environ["EXP4_FERNET_KEY"])     # AES encryption key, kept in .env, NOT in the database
+ph = PasswordHasher()
+fernet = Fernet(os.environ["EXP4_FERNET_KEY"])
 sha256 = lambda s: hashlib.sha256(s.encode()).hexdigest()
 
-# 1. Passwords: plaintext -> argon2id.  2. Reset tokens: plaintext -> SHA-256 fingerprint.
 n = 0
 for u in shop.users.find({"password": {"$not": {"$regex": r"^\$argon2"}}}):
     upd = {"$set": {"password": ph.hash(u["password"])}}
@@ -27,7 +25,6 @@ for u in shop.users.find({"password": {"$not": {"$regex": r"^\$argon2"}}}):
     n += 1
 print(f"users:            {n} passwords -> argon2id, reset tokens -> sha256")
 
-# 3. API tokens: keep only a SHA-256 fingerprint (enough to check a token) and the last 4 characters (to recognise it).
 n = 0
 for t in shop.api_tokens.find({"token": {"$exists": True}}):
     shop.api_tokens.update_one({"_id": t["_id"]},
@@ -35,7 +32,6 @@ for t in shop.api_tokens.find({"token": {"$exists": True}}):
     n += 1
 print(f"api_tokens:       {n} tokens -> sha256 fingerprint")
 
-# 4. Legacy MD5: the plaintext is unknown, so wrap the MD5 inside argon2id. Users move to plain argon2id at next login.
 n = 0
 for a in shop.legacy_accounts.find({"scheme": "md5"}):
     shop.legacy_accounts.update_one({"_id": a["_id"]},
@@ -43,7 +39,6 @@ for a in shop.legacy_accounts.find({"scheme": "md5"}):
     n += 1
 print(f"legacy_accounts:  {n} md5 hashes -> argon2id(md5)")
 
-# 5. Personal data: encrypt bank accounts. Without the key the stored value is useless.
 n = 0
 for e in hr.employees.find({"bank_account": {"$exists": True}}):
     hr.employees.update_one({"_id": e["_id"]},

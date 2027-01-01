@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
-# Runs the whole of Experiment 3 (stages A, B, C from EXP3-RUNBOOK.md) in order, without questions.
-# Every command is printed before it runs, so the session log reads like a lab notebook.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 B=http://127.0.0.1:5000
-export COMPOSE_PROGRESS=quiet   # no spinner lines in the session log
+export COMPOSE_PROGRESS=quiet
 step() { echo; echo "==================== $* ===================="; }
 run()  { echo "\$ $*"; bash -c "$*"; echo; }
 

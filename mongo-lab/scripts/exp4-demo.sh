@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Runs the whole of Experiment 4 (insecure cryptographic storage & field exposure) in order.
-# Stage A shows the insecure storage, then the fix runs, then stage B shows the same checks again.
-# Every command is printed before it runs, so the session log reads like a lab notebook.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 B=http://127.0.0.1:5000
@@ -9,19 +6,14 @@ export COMPOSE_PROGRESS=quiet
 step() { echo; echo "==================== $* ===================="; }
 run()  { echo "\$ $*"; bash -c "$*"; echo; }
 
-# Needs Experiment 3 done: authentication on and lab_admin's password in .env.
 [ -f .env ] && grep -q '^LAB_ADMIN_PASS=' .env || { echo "Run Experiment 3 first (.env with LAB_ADMIN_PASS missing)."; exit 1; }
-# Encryption key for the fix: 32 random bytes, URL-safe base64 (Fernet key format). Kept in .env, never in MongoDB.
 grep -q '^EXP4_FERNET_KEY=' .env || { umask 077; echo "EXP4_FERNET_KEY=$(openssl rand -base64 32 | tr '+/' '-_')" >> .env; }
 set -a; . ./.env; set +a
 
-# q "<js>"  : run a mongosh query as lab_admin. The password travels as an environment variable,
-#             never as a command-line argument (other users on this shared VPS could see those with ps).
 q() { docker exec -e LAB_ADMIN_PASS mongo-lab mongosh --quiet --eval \
         "db.getSiblingDB('admin').auth('lab_admin', process.env.LAB_ADMIN_PASS); $1"; }
-# backup_check : take a full mongodump backup and count secrets readable in it as plain text.
 backup_check() {
-  umask 077; local f; f=$(mktemp)          # private temp file (mode 600)
+  umask 077; local f; f=$(mktemp)
   docker exec -e LAB_ADMIN_PASS mongo-lab sh -c \
     'printf "password: %s\n" "$LAB_ADMIN_PASS" > /tmp/d.yml && mongodump --config /tmp/d.yml -u lab_admin --authenticationDatabase admin --archive 2>/dev/null; rm -f /tmp/d.yml' > "$f"
   echo "backup size: $(du -h "$f" | cut -f1)"

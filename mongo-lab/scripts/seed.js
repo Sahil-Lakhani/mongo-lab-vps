@@ -1,4 +1,3 @@
-// Fictional test data for the security_lab database. Safe to re-run: it wipes and rebuilds.
 db = db.getSiblingDB("security_lab");
 db.dropDatabase();
 
@@ -12,7 +11,6 @@ const last = [
   "Weber", "Thompson", "Bauer", "Taylor", "Mueller"
 ];
 
-// 20 fake users (2 admins). Passwords are fake and stored in plaintext ON PURPOSE (a later experiment).
 const users = [];
 for (let i = 1; i <= 20; i++) {
   const f = first[i % 10], l = last[(i * 3) % 10];
@@ -28,7 +26,6 @@ for (let i = 1; i <= 20; i++) {
 }
 db.users.insertMany(users);
 
-// 50 products. Every 10th one is "internal" and must never appear in public search.
 const cats = ["laptops","phones","audio","accessories","monitors"];
 const products = [];
 for (let i = 1; i <= 50; i++) {
@@ -45,7 +42,6 @@ for (let i = 1; i <= 50; i++) {
 }
 db.products.insertMany(products);
 
-// 200 transactions linking users to products.
 const tx = [];
 for (let i = 1; i <= 200; i++) {
   const p = products[(i * 7) % 50], qty = 1 + (i % 3);

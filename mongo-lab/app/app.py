@@ -4,7 +4,6 @@ from pymongo import MongoClient
 from pymongo.errors import OperationFailure
 from bson import json_util
 
-# Log every query so there is evidence for the report (view with: docker compose logs app)
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("lab-app")
 
@@ -22,7 +21,6 @@ PAGE = """
 def index():
     return render_template_string(PAGE)
 
-# ---------- VULNERABLE: user text is pasted into JavaScript that MongoDB executes ----------
 @app.get("/search/unsafe")
 def search_unsafe():
     q = request.args.get("q", "")
@@ -36,7 +34,6 @@ def search_unsafe():
         return jsonify(error=msg), 400
     return jsonify(query=js, count=len(results), results=results)
 
-# ---------- SAFE: validated input, structured operators, no JavaScript ----------
 @app.get("/search/safe")
 def search_safe():
     q = request.args.get("q", "")
@@ -48,7 +45,6 @@ def search_safe():
     results = list(db.products.find(filt, {"_id": 0, "internal_note": 0}).limit(100))
     return jsonify(query=str(filt), count=len(results), results=results)
 
-# ---------- VULNERABLE LOGIN: raw JSON goes straight into the query ----------
 @app.post("/login/unsafe")
 def login_unsafe():
     data = request.get_json(force=True, silent=True) or {}
@@ -59,14 +55,12 @@ def login_unsafe():
         return jsonify(message="Login successful", user=user["username"], role=user["role"])
     return jsonify(error="Invalid username or password"), 401
 
-# ---------- SAFE LOGIN: type checks, lookup by username, compare in Python ----------
 import hmac
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError, InvalidHashError
 ph = PasswordHasher()
 
 def password_ok(stored, given):
-    # Exp 4: stored passwords are argon2id hashes after the fix; before it they were plaintext.
     if stored.startswith("$argon2"):
         try:
             return ph.verify(stored, given)
@@ -92,16 +86,12 @@ def login_safe():
     log.info("SAFE login success for %s", username)
     return jsonify(message="Login successful", user=user["username"], role=user["role"])
 
-# ================= Experiment 3: over-privileged database connection =================
 
-# Shows which MongoDB user the app is logged in as, and that user's roles (evidence for the report).
 @app.get("/dbuser")
 def dbuser():
     info = db.command("connectionStatus")["authInfo"]
     return jsonify(logged_in_as=info["authenticatedUsers"], roles=info["authenticatedUserRoles"])
 
-# ---------- VULNERABLE EXPORT: the caller picks ANY database and collection ----------
-# The bug is the same in every stage. HOW MUCH it leaks depends only on the app's database login.
 @app.get("/export/unsafe")
 def export_unsafe():
     dbname = request.args.get("db", "security_lab")
@@ -113,11 +103,9 @@ def export_unsafe():
         msg = (e.details or {}).get("errmsg", str(e))
         log.error("MongoDB refused export: %s", msg)
         return jsonify(error=msg), 403
-    # json_util handles MongoDB-only types (binary IDs, dates) that Flask's jsonify cannot encode
     body = json_util.dumps({"source": f"{dbname}.{coll}", "count": len(docs), "results": docs})
     return app.response_class(body, mimetype="application/json")
 
-# ---------- SAFE EXPORT: fixed database, allow-listed collection, fixed fields ----------
 EXPORTABLE = {"products": {"_id": 0, "name": 1, "category": 1, "price": 1}}
 
 @app.get("/export/safe")
@@ -130,15 +118,12 @@ def export_safe():
     docs = list(db[coll].find({"status": "public"}, EXPORTABLE[coll]).limit(20))
     return jsonify(source=f"security_lab.{coll}", count=len(docs), results=docs)
 
-# ================= Experiment 4: sensitive field exposure =================
 
-# ---------- VULNERABLE PROFILE: returns the WHOLE user document ----------
 @app.get("/profile/unsafe")
 def profile_unsafe():
     user = db.users.find_one({"username": request.args.get("username", "")}, {"_id": 0})
     return jsonify(user) if user else (jsonify(error="Not found"), 404)
 
-# ---------- SAFE PROFILE: allow-list of public fields only ----------
 PUBLIC_PROFILE = {"_id": 0, "username": 1, "name": 1, "role": 1}
 
 @app.get("/profile/safe")
@@ -146,7 +131,6 @@ def profile_safe():
     user = db.users.find_one({"username": request.args.get("username", "")}, PUBLIC_PROFILE)
     return jsonify(user) if user else (jsonify(error="Not found"), 404)
 
-# ================= Experiment 5: unindexed, unbounded queries (denial of service) =================
 import time
 from pymongo.errors import ExecutionTimeout
 
@@ -155,8 +139,6 @@ def timed(cursor):
     docs = list(cursor)
     return docs, round((time.perf_counter() - t) * 1000, 1)
 
-# ---------- VULNERABLE ORDERS: any filter, any limit (0 = everything), no time limit ----------
-# Nothing stops one request from making MongoDB read and sort the whole collection.
 @app.get("/orders/unsafe")
 def orders_unsafe():
     filt = {}
@@ -167,8 +149,6 @@ def orders_unsafe():
     docs, ms = timed(db.orders.find(filt, {"_id": 0}).sort("created_at", -1).limit(limit))
     return jsonify(count=len(docs), took_ms=ms, first=docs[:2])
 
-# ---------- SAFE ORDERS: customer required and validated, max 50 rows, 500 ms time limit ----------
-# Fast because of the index {customer: 1, created_at: -1}; the limits stop abuse even without it.
 @app.get("/orders/safe")
 def orders_safe():
     customer = request.args.get("customer", "")

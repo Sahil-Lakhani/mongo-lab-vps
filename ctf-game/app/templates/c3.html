@@ -13,7 +13,6 @@
 </form>
 {% endblock %}
 {% block page_js %}
-// Show names as buttons; clicking one copies it into the matching input.
 function showNames(names, inputId) {
   CTF.$("names").replaceChildren(...(names || []).map((name) => {
     const li = document.createElement("li"), b = document.createElement("button");

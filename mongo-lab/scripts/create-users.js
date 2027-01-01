@@ -1,8 +1,3 @@
-// Experiment 3: database users. Passwords come from environment variables (from .env), never from this file.
-//   lab_admin     - role root. For YOU (setup, seeding). Never used by the app.
-//   app_overpriv  - role root. THE MISTAKE: the app logs in as an all-powerful user.
-//   app_least     - custom role shopApp: read-only on the 3 shop collections. THE FIX.
-// Safe to re-run: existing users/role are dropped and recreated.
 const admin = db.getSiblingDB("admin");
 
 function recreateUser(user, pwd, roles) {
@@ -11,7 +6,6 @@ function recreateUser(user, pwd, roles) {
   admin.createUser({ user, pwd, roles });
 }
 
-// Least-privilege role: only "find" (read), only on the collections the shop app really uses.
 if (admin.getRole("shopApp")) admin.dropRole("shopApp");
 admin.createRole({
   role: "shopApp",

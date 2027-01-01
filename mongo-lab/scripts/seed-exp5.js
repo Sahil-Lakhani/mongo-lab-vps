@@ -1,16 +1,11 @@
-// Experiment 5, stage A: a big "orders" collection with NO index on the fields the app searches by.
-// All data is fictional. Re-running drops the collection (and any index), so the experiment can be repeated.
-// Runs as lab_admin (password from the environment, never from this file).
 db.getSiblingDB("admin").auth("lab_admin", process.env.LAB_ADMIN_PASS);
 const shop = db.getSiblingDB("security_lab");
 const admin = db.getSiblingDB("admin");
 
-// 1. The shop app (app_least / role shopApp) may read orders too - still read-only, still least privilege.
 admin.grantPrivilegesToRole("shopApp", [
   { resource: { db: "security_lab", collection: "orders" }, actions: ["find"] },
 ]);
 
-// 2. 300,000 orders from 5,000 customers (60 orders each). Only the default _id index exists.
 const N = 300000, CUSTOMERS = 5000, BATCH = 5000;
 const pad = (n) => String(n).padStart(5, "0");
 const start = new Date("2025-01-01").getTime();
@@ -21,7 +16,7 @@ for (let b = 0; b < N; b += BATCH) {
     docs.push({
       _id: i + 1,
       order_no: `ORD-${String(i + 1).padStart(7, "0")}`,
-      customer: `cust${pad((i * 7919) % CUSTOMERS)}`,          // spread customers over the whole collection
+      customer: `cust${pad((i * 7919) % CUSTOMERS)}`,
       created_at: new Date(start + ((i * 104729) % 31536000) * 1000),
       status: ["paid", "shipped", "delivered", "returned"][i % 4],
       total_eur: Math.round(((i * 37) % 50000) + 99) / 100,

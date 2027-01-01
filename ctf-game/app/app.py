@@ -28,26 +28,22 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 log = logging.getLogger("ctf")
 
 def conn(uri, pool=4):
-    # Small pool per challenge; waiting longer than 2 s for a free connection raises an error
-    # (turned into a 503 below) instead of queueing forever.
     return MongoClient(uri, serverSelectionTimeoutMS=3000, maxPoolSize=pool, waitQueueTimeoutMS=2000)
 
-# One connection per challenge, each scoped to its own database by its own login (see seed.js).
 C1   = conn(os.environ["C1_URI"])["ctf_c1"]
 C2   = conn(os.environ["C2_URI"])["ctf_c2"]
-C3C  = conn(os.environ["C3_URI"])          # whole client: challenge 3 names its own db/collection
+C3C  = conn(os.environ["C3_URI"])
 C4   = conn(os.environ["C4_URI"])["ctf_c4"]
 C5   = conn(os.environ["C5_URI"])["ctf_c5"]
 META = conn(os.environ["META_URI"])["ctf_meta"]
 
-C1_MAX_MS = 2000      # a $where search that runs longer than this is stopped by MongoDB
-C5_MAX_MS = 10000     # generous: a full pull of all 50k orders takes well under a second
-C1_SLOTS  = threading.BoundedSemaphore(2)   # at most 2 c1 searches at once
-C5_SLOTS  = threading.BoundedSemaphore(2)   # at most 2 big c5 pulls at once (each loads ~50k docs)
+C1_MAX_MS = 2000
+C5_MAX_MS = 10000
+C1_SLOTS  = threading.BoundedSemaphore(2)
+C5_SLOTS  = threading.BoundedSemaphore(2)
 
 app = Flask(__name__)
 
-# ============================ shared helpers ============================
 
 class Busy(Exception):
     pass
@@ -70,7 +66,7 @@ def busy(_e):
 def too_slow(_e):
     return jsonify(error="Query took too long and was stopped by the database."), 503
 
-@app.errorhandler(ConnectionFailure)        # includes pool-wait timeouts and server-selection timeouts
+@app.errorhandler(ConnectionFailure)
 def db_busy(_e):
     return jsonify(error="Database is busy or unreachable. Try again in a moment."), 503
 
@@ -84,7 +80,6 @@ def challenge_info(cid):
         abort(404)
     return info
 
-# ============================ game pages ============================
 
 def render(msg=None, ok=False, solved=None):
     challenges = list(META.challenges.find({}, {"sha256": 0}).sort("order", 1))
@@ -100,8 +95,6 @@ def challenge_page(n):
         abort(404)
     return render_template(f"c{n}.html", c=challenge_info(f"c{n}"))
 
-# The checker itself is written safely: length check, hash the submission, compare to the stored
-# fingerprint. The plaintext flags are never stored, so nothing here can leak them.
 @app.post("/submit")
 def submit():
     flag = (request.form.get("flag") or "").strip()
@@ -114,7 +107,6 @@ def submit():
     log.info("submit: correct flag for %s", hit["_id"])
     return render(f"Correct! You solved challenge {hit['order']}: {hit['title']}.", True, hit["_id"])
 
-# Same check as /submit, as JSON, for the flag box on each challenge page.
 @app.post("/c<int:n>/verify")
 def verify(n):
     if not 1 <= n <= 5:
@@ -131,9 +123,7 @@ def verify(n):
                        message=f"That is a real flag, but it belongs to challenge {hit['order']}.")
     return jsonify(result="correct", challenge=n, message=f"Correct! You solved challenge {n}: {hit['title']}.")
 
-# ============================ challenges (DELIBERATELY VULNERABLE) ============================
 
-# ---- Challenge 1: user text is concatenated into JavaScript the server runs via $where ----
 @app.get("/c1/search")
 def c1_search():
     q = request.args.get("q", "")
@@ -143,13 +133,12 @@ def c1_search():
         try:
             cur = C1.products.find({"$where": js}, {"_id": 0}).limit(100).max_time_ms(C1_MAX_MS)
             results = list(cur)
-        except ExecutionTimeout:        # must come first: ExecutionTimeout is a kind of OperationFailure
+        except ExecutionTimeout:
             return jsonify(error=f"Search ran longer than {C1_MAX_MS // 1000} s and was stopped."), 503
         except OperationFailure as e:
             return jsonify(error=(e.details or {}).get("errmsg", str(e))), 400
     return jsonify(count=len(results), results=results)
 
-# ---- Challenge 2: the JSON login body is used directly as the query filter ----
 @app.post("/c2/login")
 def c2_login():
     data = request.get_json(force=True, silent=True) or {}
@@ -168,7 +157,6 @@ def c2_login():
         out["admin_note"] = user.get("admin_note")
     return jsonify(out)
 
-# ---- Challenge 3: the caller picks any database + collection the over-privileged login can read ----
 @app.get("/c3/export")
 def c3_export():
     dbname = request.args.get("db", "ctf_c3")
@@ -182,8 +170,6 @@ def c3_export():
         return jsonify(error=(e.details or {}).get("errmsg", str(e))), 403
     return jsonify(source=f"{dbname}.{coll}", count=len(docs), results=docs)
 
-# What can this app's login see? Lists databases (or one database's collections) using ONLY the
-# challenge 3 connection, so it shows exactly the reach of that over-privileged login - no more.
 @app.get("/c3/catalog")
 def c3_catalog():
     dbname = request.args.get("db")
@@ -195,10 +181,9 @@ def c3_catalog():
     except InvalidName as e:
         return jsonify(error=f"Invalid name: {e}"), 400
     except OperationFailure as e:
-        status = 403 if e.code == 13 else 400       # 13 = Unauthorized
+        status = 403 if e.code == 13 else 400
         return jsonify(error=(e.details or {}).get("errmsg", str(e))), status
 
-# ---- Challenge 4: profile leaks the whole record (incl. weak password hash); login returns the flag ----
 @app.get("/c4/users")
 def c4_users():
     users = list(C4.users.find({}, {"_id": 0, "username": 1, "name": 1}).sort("_id", 1))
@@ -222,25 +207,24 @@ def c4_login():
     if not user or user.get("password_md5") != hashlib.md5(password.encode()).hexdigest():
         return jsonify(error="Invalid username or password"), 401
     out = {"message": "Login successful", "user": user["username"]}
-    reward = C4.rewards.find_one({"_id": user["username"]})   # only the cracked account has one
+    reward = C4.rewards.find_one({"_id": user["username"]})
     if reward:
         out["flag"] = reward["flag"]
     return jsonify(out)
 
-# ---- Challenge 5: orders query with no enforced bound; the flag is buried deep in the collection ----
 @app.get("/c5/orders")
 def c5_orders():
     filt = {}
     if request.args.get("customer"):
         filt["customer"] = request.args["customer"]
     try:
-        limit = int(request.args.get("limit", 20))  # 0 means "no limit" to pymongo - i.e. everything
-    except ValueError:                              # non-numeric input: clean 400, not a crash
+        limit = int(request.args.get("limit", 20))
+    except ValueError:
         return jsonify(error="limit must be a whole number"), 400
     if not 0 <= limit < 2**31:
         return jsonify(error="limit must be a whole number, 0 or more"), 400
     log.warning("c5 orders: filter=%s limit=%s", filt, limit)
-    big = limit == 0 or limit > 1000                # only big pulls need one of the few slots
+    big = limit == 0 or limit > 1000
     with (slot(C5_SLOTS, wait=2.0) if big else nullcontext()):
         t = time.perf_counter()
         try:
@@ -248,7 +232,7 @@ def c5_orders():
         except ExecutionTimeout:
             return jsonify(error="query timed out"), 503
         ms = round((time.perf_counter() - t) * 1000, 1)
-    memo = next((d["memo"] for d in docs if "memo" in d), None)   # surfaces the planted note if reached
+    memo = next((d["memo"] for d in docs if "memo" in d), None)
     return jsonify(count=len(docs), took_ms=ms, note=memo, first=docs[:2])
 
 

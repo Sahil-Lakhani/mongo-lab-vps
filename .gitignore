@@ -1,4 +1,3 @@
-# Runtime secrets and data (never commit)
 .env
 **/.env
 data/
@@ -8,7 +7,6 @@ logs/
 __pycache__/
 *.pyc
 
-# Snapshots and lab recordings (not needed to run)
 *.zip
 *.tgz
 *.tar.gz
